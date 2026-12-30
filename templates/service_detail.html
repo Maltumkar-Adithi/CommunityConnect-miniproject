@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}{{ service.service_name }} - CommunityConnect{% endblock %}
+
+{% block content %}
+    <p><a href="{{ url_for('list_services') }}" class="text-decoration-none">&larr; Back to Services</a></p>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                <span class="badge text-bg-light border">{{ service.category }}</span>
+                {% if service.is_active == 0 %}
+                    <span class="badge text-bg-secondary">Inactive</span>
+                {% endif %}
+                {% if review_count > 0 %}
+                    <span class="small fw-semibold ms-auto"><span class="star-rating">&#9733;</span> {{ avg_rating }} / 5 ({{ review_count }} review{% if review_count != 1 %}s{% endif %})</span>
+                {% endif %}
+            </div>
+            <h1 class="h2 mb-1">{{ service.service_name }}</h1>
+            <p class="text-muted mb-3"><strong>Provider:</strong> {{ service.provider_name }} &middot; <strong>Area:</strong> {{ service.area }}</p>
+            <p class="mb-3">{{ service.description }}</p>
+
+            {% if can_manage %}
+                <div class="d-flex gap-2">
+                    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('edit_service', service_id=service.service_id) }}">Edit Service</a>
+                    <form method="POST" action="{{ url_for('toggle_service', service_id=service.service_id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            {% if service.is_active == 1 %}Deactivate{% else %}Activate{% endif %}
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if service.is_active == 1 %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h4 mb-3">Request This Service</h2>
+                {% if session.get('role') == 'customer' %}
+                    {% if has_pending_request %}
+                        <div class="alert alert-info mb-0">
+                            You already have a pending request for this service. Check your <a href="{{ url_for('dashboard') }}">Dashboard</a> for updates.
+                        </div>
+                    {% else %}
+                        <form method="POST" action="{{ url_for('submit_request', service_id=service.service_id) }}">
+                            <div class="mb-3">
+                                <label for="notes" class="form-label">Describe your requirement (optional, max 500 chars)</label>
+                                <textarea id="notes" name="notes" rows="3" maxlength="500" class="form-control" placeholder="e.g., Need help this weekend morning..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Submit Request</button>
+                        </form>
+                    {% endif %}
+                {% elif session.get('user_id') %}
+                    <p class="text-muted mb-0">Only customer accounts can submit service requests.</p>
+                {% else %}
+                    <a class="btn btn-primary" href="{{ url_for('login') }}">Log in to Request This Service</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h4 mb-0">Ratings &amp; Reviews</h2>
+                <span class="text-muted small">{{ review_count }} review{% if review_count != 1 %}s{% endif %}</span>
+            </div>
+
+            {% if service.is_active == 1 and session.get('role') == 'customer' %}
+                {% if can_review %}
+                    <form method="POST" action="{{ url_for('submit_review', service_id=service.service_id) }}" class="bg-light rounded p-3 mb-4">
+                        <h3 class="h6 mb-2">{% if user_review %}Update Your Review{% else %}Leave a Review{% endif %}</h3>
+                        <div class="row g-2 mb-2">
+                            <div class="col-sm-4">
+                                <label for="rating" class="form-label small mb-1">Rating</label>
+                                <select id="rating" name="rating" class="form-select" required>
+                                    {% for stars in [5, 4, 3, 2, 1] %}
+                                        <option value="{{ stars }}" {% if user_review and user_review.rating == stars %}selected{% endif %}>
+                                            {{ stars }} Star{% if stars > 1 %}s{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label for="comment" class="form-label small mb-1">Comment (optional, max 500 chars)</label>
+                            <textarea id="comment" name="comment" rows="2" maxlength="500" class="form-control" placeholder="Share your experience with this provider...">{% if user_review %}{{ user_review.comment }}{% endif %}</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">{% if user_review %}Update Review{% else %}Submit Review{% endif %}</button>
+                    </form>
+                {% else %}
+                    <p class="small text-muted mb-3">Complete a request for this service to leave a verified review.</p>
+                {% endif %}
+            {% endif %}
+
+            {% if reviews %}
+                <div class="vstack gap-3">
+                    {% for rv in reviews %}
+                        <div class="border rounded p-3">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <strong>{{ rv.customer_name }}</strong>
+                                    <span class="star-rating ms-2">
+                                        {% for _ in range(rv.rating) %}&#9733;{% endfor %}{% for _ in range(5 - rv.rating) %}&#9734;{% endfor %}
+                                    </span>
+                                    <span class="text-muted small ms-1">({{ rv.rating }}/5)</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-muted small">{{ rv.created_at[:10] }}</span>
+                                    {% if session.get('role') == 'admin' %}
+                                        <form method="POST" action="{{ url_for('delete_review', review_id=rv.review_id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0">Delete</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% if rv.comment %}
+                                <p class="mb-0 mt-2 small">{{ rv.comment }}</p>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-muted mb-0">No reviews yet for this service.</p>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

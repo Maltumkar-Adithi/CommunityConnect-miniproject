@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Browse Services - CommunityConnect{% endblock %}
+
+{% block content %}
+    <div class="mb-3">
+        <h1 class="h2 mb-1">Local Services</h1>
+        <p class="text-muted mb-0">Search by keyword or filter by category and area.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('list_services') }}" class="card border-0 shadow-sm p-3 mb-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Keyword (e.g., smartphone, wiring)">
+            </div>
+            <div class="col-md-3">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="area" class="form-select">
+                    <option value="">All Areas</option>
+                    {% for a in areas %}
+                        <option value="{{ a }}" {% if a == selected_area %}selected{% endif %}>{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+                <a class="btn btn-outline-secondary" href="{{ url_for('list_services') }}">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    {% if services %}
+        <p class="text-muted small">{{ services | length }} service(s) found.</p>
+        <div class="row g-3">
+            {% for service in services %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm border-0 service-card">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge text-bg-light border">{{ service.category }}</span>
+                                {% if service.review_count > 0 %}
+                                    <span class="small fw-semibold"><span class="star-rating">&#9733;</span> {{ service.avg_rating }} ({{ service.review_count }})</span>
+                                {% else %}
+                                    <span class="small text-muted">No reviews</span>
+                                {% endif %}
+                            </div>
+                            <h3 class="h5 card-title">{{ service.service_name }}</h3>
+                            <p class="small text-muted mb-2">{{ service.area }} &middot; by {{ service.provider_name }}</p>
+                            <p class="card-text small flex-grow-1">{{ service.description }}</p>
+                            <a class="btn btn-primary btn-sm mt-2 align-self-start" href="{{ url_for('service_detail', service_id=service.service_id) }}">View &amp; Request</a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card border-0 shadow-sm p-4 text-center">
+            <p class="mb-2">No matching services found.</p>
+            <p class="mb-0">Try clearing your filters or use <a href="{{ url_for('recommend') }}">Smart Recommend</a>.</p>
+        </div>
+    {% endif %}
+{% endblock %}

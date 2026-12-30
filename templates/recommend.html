@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Recommendations - CommunityConnect{% endblock %}
+
+{% block content %}
+    <h1 class="h2 mb-1">Smart Service Recommendations</h1>
+    <p class="text-muted">Describe what you need in plain English. Our <strong>TF-IDF + Cosine Similarity</strong> engine ranks the closest local services.</p>
+
+    <form method="POST" action="{{ url_for('recommend') }}" class="card border-0 shadow-sm p-4 mb-4">
+        <div class="mb-3">
+            <label for="requirement" class="form-label fw-semibold">What help do you need?</label>
+            <textarea id="requirement" name="requirement" rows="3" class="form-control" placeholder="e.g., I need someone to teach basic computer skills to my elderly father." required>{{ query }}</textarea>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary">Find Matching Services</button>
+        </div>
+    </form>
+
+    {% if query %}
+        <h2 class="h4 mb-1">Top Matches for "{{ query }}"</h2>
+        {% if results %}
+            <p class="text-muted small mb-3">
+                Note: The cosine similarity score (0.00 to 1.00) measures text similarity for ranking — it is <strong>not</strong> an accuracy probability.
+            </p>
+            <div class="row g-3">
+                {% for service in results %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card h-100 shadow-sm border-0 service-card">
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge text-bg-light border">{{ service.category }}</span>
+                                    <span class="badge text-bg-primary">Score: {{ '%.2f' | format(service.score) }}</span>
+                                </div>
+                                <h3 class="h5 card-title">{{ service.service_name }}</h3>
+                                <p class="small text-muted mb-2">
+                                    {{ service.area }} &middot; by {{ service.provider_name }}
+                                    {% if service.review_count and service.review_count > 0 %}
+                                        &middot; <span class="star-rating">&#9733;</span> {{ service.avg_rating }}
+                                    {% endif %}
+                                </p>
+                                <p class="card-text small flex-grow-1">{{ service.description }}</p>
+                                <a class="btn btn-primary btn-sm mt-2 align-self-start" href="{{ url_for('service_detail', service_id=service.service_id) }}">View &amp; Request</a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card border-0 shadow-sm p-4">
+                <p class="mb-0">No closely matching services found. Try different keywords or <a href="{{ url_for('list_services') }}">browse all services</a>.</p>
+            </div>
+        {% endif %}
+    {% endif %}
+{% endblock %}

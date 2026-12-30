@@ -1,0 +1,13 @@
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Local SQLite database (each developer creates their own with init_db.py)
+instance/*.db
+
+# Local environment variables / secrets
+.env

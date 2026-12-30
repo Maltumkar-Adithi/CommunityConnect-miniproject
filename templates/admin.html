@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - CommunityConnect{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h2 mb-1">Admin Dashboard</h1>
+            <p class="text-muted small mb-0">Platform overview, charts, requests, services, users, and reviews. JSON API: <code>/api/analytics</code></p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('create_service') }}">+ Add Service</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="stat-value">{{ summary.total_users }}</div>
+                <div class="small text-muted">Total Users</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="stat-value">{{ summary.total_providers }}</div>
+                <div class="small text-muted">Providers</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="stat-value">{{ summary.active_services }}/{{ summary.total_services }}</div>
+                <div class="small text-muted">Active Services</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="stat-value">{{ summary.total_requests }}</div>
+                <div class="small text-muted">Total Requests</div>
+            </div></div>
+        </div>
+        <div class="col-12 col-lg">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <div class="stat-value">
+                    {% if summary.total_reviews > 0 %}
+                        <span class="star-rating">&#9733;</span> {{ summary.average_rating }}
+                    {% else %}
+                        &mdash;
+                    {% endif %}
+                </div>
+                <div class="small text-muted">{{ summary.total_reviews }} Review{% if summary.total_reviews != 1 %}s{% endif %}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Active Services by Category</h2>
+                    <div class="chart-box">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Requests by Status</h2>
+                    <div class="chart-box">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-2">All Requests</h2>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Service</th>
+                        <th>Customer</th>
+                        <th>Provider</th>
+                        <th>Status</th>
+                        <th>Update</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in requests_list %}
+                        <tr>
+                            <td>{{ req.request_id }}</td>
+                            <td>{{ req.service_name }}</td>
+                            <td>{{ req.customer_name }}</td>
+                            <td>{{ req.provider_name }}</td>
+                            <td><span class="badge status-{{ req.status }}">{{ req.status | capitalize }}</span></td>
+                            <td class="text-nowrap">
+                                <form method="POST" action="{{ url_for('update_request_status', request_id=req.request_id) }}" class="d-flex gap-2">
+                                    <input type="hidden" name="next" value="admin">
+                                    <select name="status" class="form-select form-select-sm">
+                                        {% for st in valid_statuses %}
+                                            <option value="{{ st }}" {% if st == req.status %}selected{% endif %}>{{ st | capitalize }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-2">All Services</h2>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Service</th>
+                        <th>Provider</th>
+                        <th>Category</th>
+                        <th>Area</th>
+                        <th>State</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for service in services %}
+                        <tr>
+                            <td>{{ service.service_id }}</td>
+                            <td><a href="{{ url_for('service_detail', service_id=service.service_id) }}" class="text-decoration-none">{{ service.service_name }}</a></td>
+                            <td>{{ service.provider_name }}</td>
+                            <td>{{ service.category }}</td>
+                            <td>{{ service.area }}</td>
+                            <td>
+                                {% if service.is_active == 1 %}
+                                    <span class="badge status-accepted">Active</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                <a class="btn btn-outline-primary btn-sm" href="{{ url_for('edit_service', service_id=service.service_id) }}">Edit</a>
+                                <form method="POST" action="{{ url_for('toggle_service', service_id=service.service_id) }}" class="d-inline">
+                                    <input type="hidden" name="next" value="admin">
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                        {% if service.is_active == 1 %}Deactivate{% else %}Activate{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-2">Customer Reviews</h2>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Service</th>
+                        <th>Customer</th>
+                        <th>Rating</th>
+                        <th>Comment</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rv in reviews_list %}
+                        <tr>
+                            <td>{{ rv.review_id }}</td>
+                            <td><a href="{{ url_for('service_detail', service_id=rv.service_id) }}" class="text-decoration-none">{{ rv.service_name }}</a></td>
+                            <td>{{ rv.customer_name }}</td>
+                            <td class="text-nowrap"><span class="star-rating">&#9733;</span> {{ rv.rating }}/5</td>
+                            <td class="small">{{ rv.comment or '-' }}</td>
+                            <td>
+                                <form method="POST" action="{{ url_for('delete_review', review_id=rv.review_id) }}" class="d-inline">
+                                    <input type="hidden" name="next" value="admin">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-muted text-center py-3">No reviews submitted yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="h4 mb-2">Registered Users</h2>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Area</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                        <tr>
+                            <td>{{ u.user_id }}</td>
+                            <td>{{ u.name }}</td>
+                            <td>{{ u.email }}</td>
+                            <td><span class="badge text-bg-light border">{{ u.role | capitalize }}</span></td>
+                            <td>{{ u.area }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+    <script>
+        fetch("{{ url_for('api_analytics') }}")
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                var catLabels = Object.keys(data.category_counts);
+                var catValues = Object.values(data.category_counts);
+
+                new Chart(document.getElementById("categoryChart"), {
+                    type: "bar",
+                    data: {
+                        labels: catLabels,
+                        datasets: [{
+                            label: "Active Services",
+                            data: catValues,
+                            backgroundColor: "#2563eb",
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { precision: 0 } }
+                        }
+                    }
+                });
+
+                var statusLabels = Object.keys(data.status_counts).map(function (s) {
+                    return s.charAt(0).toUpperCase() + s.slice(1);
+                });
+                var statusValues = Object.values(data.status_counts);
+
+                new Chart(document.getElementById("statusChart"), {
+                    type: "doughnut",
+                    data: {
+                        labels: statusLabels,
+                        datasets: [{
+                            data: statusValues,
+                            backgroundColor: ["#f59e0b", "#22c55e", "#2563eb", "#ef4444"]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: "bottom" } }
+                    }
+                });
+            })
+            .catch(function (err) {
+                console.error("Failed to load analytics chart data:", err);
+            });
+    </script>
+{% endblock %}
